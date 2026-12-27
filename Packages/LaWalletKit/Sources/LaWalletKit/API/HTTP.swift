@@ -15,6 +15,12 @@ public struct APIError: Error, LocalizedError, Equatable {
         return (try? details?["wallets"]?.decode()) ?? []
     }
 
+    /// `wallet` with the balance its refused removal asks to confirm; nil for any other error.
+    public func heldWallet(_ wallet: RemoteWallet) -> HeldWallet? {
+        guard status == 409, reason == "BALANCE_NOT_CONFIRMED" else { return nil }
+        return HeldWallet(id: wallet.id, name: wallet.name, balanceSats: details?["balanceSats"]?.int)
+    }
+
     public init(status: Int, message: String, code: String? = nil, details: JSONValue? = nil) {
         self.status = status
         self.message = message

@@ -14,6 +14,7 @@ struct RemoteWalletDetailScreen: View {
     @State private var token = UUID()
     @State private var confirmDelete = false
     @State private var deleting = false
+    @State private var held: [HeldWallet] = []
 
     var body: some View {
         SettingsPage(title: t("remoteWallets.detail.title"), refresh: { token = UUID(); await load() }) {
@@ -45,6 +46,7 @@ struct RemoteWalletDetailScreen: View {
             Button(t("common.cancel"), role: .cancel) {}
             Button(t("ios.set.wallets.delete"), role: .destructive) { Task { await delete() } }
         } message: { Text(t("ios.set.wallets.deleteBody")) }
+        .heldAlert($held, title: t("ios.set.wallets.heldTitle"), body: t("ios.set.wallets.heldBody")) { await delete(accepting: $0.first) }
     }
 
     private func load() async {
@@ -63,15 +65,17 @@ struct RemoteWalletDetailScreen: View {
         }
     }
 
-    private func delete() async {
+    private func delete(accepting accepted: HeldWallet? = nil) async {
         guard let wallet else { return }
         deleting = true
         defer { deleting = false }
         do {
-            try await app.api.deleteRemoteWallet(wallet.id)
+            try await app.api.deleteRemoteWallet(wallet.id, accepting: accepted)
             await app.refreshMe()
             app.show(.success, t("ios.set.wallets.deleted", ["name": wallet.name]))
             dismiss()
+        } catch let error as APIError where error.heldWallet(wallet) != nil {
+            held = [error.heldWallet(wallet)].compactMap { $0 }
         } catch { app.show(.error, error.localizedDescription) }
     }
 

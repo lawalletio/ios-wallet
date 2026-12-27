@@ -38,6 +38,24 @@ final class APITests: XCTestCase {
         XCTAssertEqual(StubProtocol.lastRequest?.value(forHTTPHeaderField: "x-confirm-balance"), "1234,unknown")
     }
 
+    func testRemovingAWalletIsConfirmedWithTheBalanceTheRefusalGave() async throws {
+        let wallet = try HTTPClient.decoder.decode(RemoteWallet.self, from: Data(#"{"id":"w1","name":"Savings","type":"NWC","status":"ACTIVE","isDefault":false,"createdAt":"2026-01-01T00:00:00.000Z"}"#.utf8))
+        for (balance, header) in [("1234", "1234"), ("null", "unknown")] {
+            var held: HeldWallet?
+            do {
+                try await api(status: 409, body: #"{"error":{"message":"Still holds sats","code":"CONFLICT","details":{"reason":"BALANCE_NOT_CONFIRMED","balanceSats":\#(balance)}}}"#).deleteRemoteWallet("w1")
+                XCTFail("expected APIError")
+            } catch let error as APIError { held = error.heldWallet(wallet) }
+            XCTAssertNil(StubProtocol.lastRequest?.value(forHTTPHeaderField: "x-confirm-balance"))
+            XCTAssertEqual(held, HeldWallet(id: "w1", name: "Savings", balanceSats: Int(balance)))
+
+            try await api(body: "").deleteRemoteWallet("w1", accepting: held)
+            XCTAssertEqual(StubProtocol.lastRequest?.value(forHTTPHeaderField: "x-confirm-balance"), header)
+        }
+        // A payment without a result is not something to accept here.
+        XCTAssertNil(APIError(status: 409, message: "", details: ["reason": "OPEN_PAYMENT"]).heldWallet(wallet))
+    }
+
     func testOtherConflictsListNoWallets() {
         XCTAssertEqual(APIError(status: 409, message: "", details: ["reason": "RECOVERY_MERGE_REQUIRED"]).heldWallets, [])
         XCTAssertEqual(APIError(status: 409, message: "").heldWallets, [])

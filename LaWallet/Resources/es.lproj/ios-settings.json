@@ -46,6 +46,8 @@
  "ios.set.wallets.deleteTitle": "¿Eliminar {name}?",
  "ios.set.wallets.deleteBody": "Las direcciones y tarjetas que usan esta billetera dejarán de recibir pagos por ella. No se puede deshacer.",
  "ios.set.wallets.deleted": "{name} eliminada",
+ "ios.set.wallets.heldTitle": "Esta billetera puede tener dinero",
+ "ios.set.wallets.heldBody": "Retiralo antes, o vas a perder el acceso al eliminar la billetera:",
  "ios.set.wallets.created": "Creada {date}",
  "ios.security.deleteTitle": "Eliminar cuenta",
  "ios.security.deleteAccount": "Eliminar cuenta",

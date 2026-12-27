@@ -45,9 +45,11 @@ public struct LaWalletAPI: Sendable {
     /// Refused with a 409 while a wallet holds sats or does not answer: `APIError.heldWallets` lists them. Pass that list
     /// as `accepting` once the user agrees to lose them; if an amount changed since, the server refuses with the new ones.
     public func deleteAccount(accepting held: [HeldWallet] = []) async throws {
-        let confirmed = held.map { $0.balanceSats.map(String.init) ?? "unknown" }.joined(separator: ",")
-        _ = try await http.send("DELETE", "/api/account", json: ["confirm": "DELETE"],
-                                headers: held.isEmpty ? [:] : ["x-confirm-balance": confirmed], as: JSONValue.self)
+        _ = try await http.send("DELETE", "/api/account", json: ["confirm": "DELETE"], headers: confirming(held), as: JSONValue.self)
+    }
+
+    private func confirming(_ held: [HeldWallet]) -> [String: String] {
+        held.isEmpty ? [:] : ["x-confirm-balance": held.map { $0.balanceSats.map(String.init) ?? "unknown" }.joined(separator: ",")]
     }
 
     public func saveCurrencyPrefs(_ prefs: CurrencyPrefs) async throws {
@@ -160,8 +162,10 @@ public struct LaWalletAPI: Sendable {
         return try await http.send("PATCH", path("/api/remote-wallets", id), json: JSONValue.object(body))
     }
 
-    public func deleteRemoteWallet(_ id: String) async throws {
-        _ = try await http.send("DELETE", path("/api/remote-wallets", id), as: Empty.self)
+    /// Refused with a 409 while the wallet holds sats or does not answer: `APIError.heldWallet` says what it holds. Pass that
+    /// as `accepting` once the user agrees to lose it.
+    public func deleteRemoteWallet(_ id: String, accepting held: HeldWallet? = nil) async throws {
+        _ = try await http.send("DELETE", path("/api/remote-wallets", id), headers: confirming(held.map { [$0] } ?? []), as: Empty.self)
     }
 
     public func connectionString(_ id: String) async throws -> String {

@@ -332,7 +332,7 @@ public struct NostrProfile: Decodable, Sendable, Equatable {
     public let lud16: String?
 }
 
-/// A wallet that would be lost with the account.
+/// A wallet whose sats would be lost by deleting it, alone or with the account.
 public struct HeldWallet: Codable, Sendable, Equatable {
     public let id: String
     public let name: String
