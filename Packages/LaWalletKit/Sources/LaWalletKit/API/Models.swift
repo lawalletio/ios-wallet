@@ -331,3 +331,11 @@ public struct NostrProfile: Decodable, Sendable, Equatable {
     public let nip05: String?
     public let lud16: String?
 }
+
+/// A wallet that would be lost with the account.
+public struct HeldWallet: Codable, Sendable, Equatable {
+    public let id: String
+    public let name: String
+    /// nil: the wallet did not answer, so it may still hold sats.
+    public let balanceSats: Int?
+}

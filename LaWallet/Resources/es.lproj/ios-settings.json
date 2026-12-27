@@ -54,5 +54,10 @@
  "ios.security.deleteConfirm": "Esto elimina para siempre tu cuenta en {host}, incluidas tus direcciones Lightning, tarjetas y billeteras remotas. No se puede deshacer. Si querés conservar tu identidad Nostr, respaldá tu clave secreta antes.",
  "ios.security.deleted": "Cuenta eliminada",
  "ios.security.deleteUnsupported": "{host} todavía no permite eliminar cuentas. Contactá a la comunidad que lo administra.",
- "ios.security.deleteFailed": "No se pudo eliminar la cuenta: {error}"
+ "ios.security.deleteFailed": "No se pudo eliminar la cuenta: {error}",
+ "ios.security.heldTitle": "Tus billeteras pueden tener dinero",
+ "ios.security.heldBody": "Retiralo antes, o vas a perder el acceso al eliminar tu cuenta:",
+ "ios.security.heldBalance": "{name}: {sats} sats",
+ "ios.security.heldUnknown": "{name}: no respondió, puede tener sats",
+ "ios.security.heldDelete": "Eliminar igual"
 }

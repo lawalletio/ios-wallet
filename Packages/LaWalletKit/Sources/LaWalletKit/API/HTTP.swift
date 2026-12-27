@@ -9,6 +9,11 @@ public struct APIError: Error, LocalizedError, Equatable {
     public let details: JSONValue?
     public var errorDescription: String? { message }
     public var reason: String? { details?["reason"]?.string }
+    /// What a refused account deletion asks to confirm; empty for any other error.
+    public var heldWallets: [HeldWallet] {
+        guard status == 409, reason == "BALANCE_NOT_CONFIRMED" else { return [] }
+        return (try? details?["wallets"]?.decode()) ?? []
+    }
 
     public init(status: Int, message: String, code: String? = nil, details: JSONValue? = nil) {
         self.status = status
@@ -48,7 +53,8 @@ public final class HTTPClient: Sendable {
         return base + path
     }
 
-    public func raw(_ method: String, _ path: String, body: Data? = nil, auth: APIAuth = .bearer) async throws -> (Data, Int) {
+    public func raw(_ method: String, _ path: String, body: Data? = nil, auth: APIAuth = .bearer,
+                    headers: [String: String] = [:]) async throws -> (Data, Int) {
         let urlString = url(path)
         guard let url = URL(string: urlString) else { throw APIError(status: 0, message: "Invalid URL") }
         var req = URLRequest(url: url, timeoutInterval: 30)
@@ -58,6 +64,7 @@ public final class HTTPClient: Sendable {
             req.httpBody = body
             req.setValue("application/json", forHTTPHeaderField: "Content-Type")
         }
+        for (field, value) in headers { req.setValue(value, forHTTPHeaderField: field) }
         switch auth {
         case .none: break
         case .bearer:
@@ -90,9 +97,9 @@ public final class HTTPClient: Sendable {
     }
 
     public func send<T: Decodable>(_ method: String, _ path: String, json: (any Encodable)? = nil, auth: APIAuth = .bearer,
-                                   as: T.Type = T.self) async throws -> T {
+                                   headers: [String: String] = [:], as: T.Type = T.self) async throws -> T {
         let body = try json.map { try Self.encoder.encode($0) }
-        let (data, _) = try await raw(method, path, body: body, auth: auth)
+        let (data, _) = try await raw(method, path, body: body, auth: auth, headers: headers)
         if T.self == Empty.self { return Empty() as! T }
         do { return try Self.decoder.decode(T.self, from: data.isEmpty ? Data("{}".utf8) : data) } catch {
             throw APIError(status: 0, message: "Unexpected response from \(path): \(error)", code: "DECODE")
