@@ -41,8 +41,13 @@ public struct LaWalletAPI: Sendable {
 
     /// Permanently deletes the caller's account (addresses, cards, remote wallets). App Store guideline 5.1.1(v).
     /// Instances that predate the endpoint answer 404/405.
-    public func deleteAccount() async throws {
-        _ = try await http.send("DELETE", "/api/account", json: ["confirm": "DELETE"], as: JSONValue.self)
+    ///
+    /// Refused with a 409 while a wallet holds sats or does not answer: `APIError.heldWallets` lists them. Pass that list
+    /// as `accepting` once the user agrees to lose them; if an amount changed since, the server refuses with the new ones.
+    public func deleteAccount(accepting held: [HeldWallet] = []) async throws {
+        let confirmed = held.map { $0.balanceSats.map(String.init) ?? "unknown" }.joined(separator: ",")
+        _ = try await http.send("DELETE", "/api/account", json: ["confirm": "DELETE"],
+                                headers: held.isEmpty ? [:] : ["x-confirm-balance": confirmed], as: JSONValue.self)
     }
 
     public func saveCurrencyPrefs(_ prefs: CurrencyPrefs) async throws {

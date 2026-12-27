@@ -23,6 +23,26 @@ final class APITests: XCTestCase {
         XCTAssertEqual(try JSONValue.parse(body)["confirm"]?.string, "DELETE")
     }
 
+    func testDeleteAccountIsConfirmedWithWhatTheRefusalListed() async throws {
+        let refusal = #"{"error":{"message":"Move the sats out first","code":"CONFLICT","details":{"reason":"BALANCE_NOT_CONFIRMED","wallets":[{"id":"w1","name":"Savings","balanceSats":1234},{"id":"w2","name":"Old node","balanceSats":null}]}}}"#
+        var held: [HeldWallet] = []
+        do {
+            try await api(status: 409, body: refusal).deleteAccount()
+            XCTFail("expected APIError")
+        } catch let error as APIError { held = error.heldWallets }
+        XCTAssertNil(StubProtocol.lastRequest?.value(forHTTPHeaderField: "x-confirm-balance"))
+        XCTAssertEqual(held.map(\.name), ["Savings", "Old node"])
+        XCTAssertEqual(held.map(\.balanceSats), [1234, nil])
+
+        try await api(body: #"{"deleted":true}"#).deleteAccount(accepting: held)
+        XCTAssertEqual(StubProtocol.lastRequest?.value(forHTTPHeaderField: "x-confirm-balance"), "1234,unknown")
+    }
+
+    func testOtherConflictsListNoWallets() {
+        XCTAssertEqual(APIError(status: 409, message: "", details: ["reason": "RECOVERY_MERGE_REQUIRED"]).heldWallets, [])
+        XCTAssertEqual(APIError(status: 409, message: "").heldWallets, [])
+    }
+
     func testErrorEnvelopeMapsToAPIError() async {
         do {
             try await api(status: 404, body: #"{"error":{"message":"Account not found","code":"NOT_FOUND"}}"#).deleteAccount()

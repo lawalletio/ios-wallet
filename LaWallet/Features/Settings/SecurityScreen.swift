@@ -11,6 +11,8 @@ struct SecurityScreen: View {
     @State private var confirmRemove = false
     @State private var confirmDelete = false
     @State private var deleting = false
+    /// Wallets with sats the server won't delete until the user agrees to lose them.
+    @State private var held: [HeldWallet] = []
     private var s: String { "settings.securityScreen" }
 
     var body: some View {
@@ -79,19 +81,33 @@ struct SecurityScreen: View {
             Button(t("common.cancel"), role: .cancel) {}
             Button(t("ios.security.deleteAccount"), role: .destructive) { Task { await deleteAccount() } }
         } message: { Text(t("ios.security.deleteConfirm", ["host": host])) }
+        .alert(t("ios.security.heldTitle"), isPresented: Binding(get: { !held.isEmpty }, set: { if !$0 { held = [] } }), presenting: held) { held in
+            Button(t("common.cancel"), role: .cancel) {}
+            Button(t("ios.security.heldDelete"), role: .destructive) { Task { await deleteAccount(accepting: held) } }
+        } message: { Text(heldMessage($0)) }
     }
 
     private var host: String { app.instanceURL.host() ?? app.instanceURL.absoluteString }
 
-    private func deleteAccount() async {
+    private func heldMessage(_ held: [HeldWallet]) -> String {
+        let list = held.map { wallet in
+            wallet.balanceSats.map { t("ios.security.heldBalance", ["name": wallet.name, "sats": $0.formatted()]) }
+                ?? t("ios.security.heldUnknown", ["name": wallet.name])
+        }
+        return ([t("ios.security.heldBody")] + list).joined(separator: "\n")
+    }
+
+    private func deleteAccount(accepting accepted: [HeldWallet] = []) async {
         deleting = true
         defer { deleting = false }
         do {
-            try await app.api.deleteAccount()
+            try await app.api.deleteAccount(accepting: accepted)
             app.logout()
             app.show(.success, t("ios.security.deleted"))
         } catch let error as APIError where error.status == 404 || error.status == 405 {
             app.show(.error, t("ios.security.deleteUnsupported", ["host": host]))
+        } catch let error as APIError where !error.heldWallets.isEmpty {
+            held = error.heldWallets
         } catch {
             app.show(.error, t("ios.security.deleteFailed", ["error": error.localizedDescription]))
         }

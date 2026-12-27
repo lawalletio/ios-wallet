@@ -54,5 +54,10 @@
  "ios.security.deleteConfirm": "This permanently deletes your account on {host}, including your Lightning addresses, cards and remote wallets. It can't be undone. Back up your secret key first if you want to keep your Nostr identity.",
  "ios.security.deleted": "Account deleted",
  "ios.security.deleteUnsupported": "{host} can't delete accounts yet. Contact the community that runs it.",
- "ios.security.deleteFailed": "Couldn't delete the account: {error}"
+ "ios.security.deleteFailed": "Couldn't delete the account: {error}",
+ "ios.security.heldTitle": "Your wallets may still hold money",
+ "ios.security.heldBody": "Move it out first, or you lose access to it when your account is deleted:",
+ "ios.security.heldBalance": "{name}: {sats} sats",
+ "ios.security.heldUnknown": "{name}: did not answer, it may still hold sats",
+ "ios.security.heldDelete": "Delete anyway"
 }
