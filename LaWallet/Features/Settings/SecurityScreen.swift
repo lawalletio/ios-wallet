@@ -81,21 +81,10 @@ struct SecurityScreen: View {
             Button(t("common.cancel"), role: .cancel) {}
             Button(t("ios.security.deleteAccount"), role: .destructive) { Task { await deleteAccount() } }
         } message: { Text(t("ios.security.deleteConfirm", ["host": host])) }
-        .alert(t("ios.security.heldTitle"), isPresented: Binding(get: { !held.isEmpty }, set: { if !$0 { held = [] } }), presenting: held) { held in
-            Button(t("common.cancel"), role: .cancel) {}
-            Button(t("ios.security.heldDelete"), role: .destructive) { Task { await deleteAccount(accepting: held) } }
-        } message: { Text(heldMessage($0)) }
+        .heldAlert($held, title: t("ios.security.heldTitle"), body: t("ios.security.heldBody")) { await deleteAccount(accepting: $0) }
     }
 
     private var host: String { app.instanceURL.host() ?? app.instanceURL.absoluteString }
-
-    private func heldMessage(_ held: [HeldWallet]) -> String {
-        let list = held.map { wallet in
-            wallet.balanceSats.map { t("ios.security.heldBalance", ["name": wallet.name, "sats": $0.formatted()]) }
-                ?? t("ios.security.heldUnknown", ["name": wallet.name])
-        }
-        return ([t("ios.security.heldBody")] + list).joined(separator: "\n")
-    }
 
     private func deleteAccount(accepting accepted: [HeldWallet] = []) async {
         deleting = true
@@ -494,5 +483,20 @@ struct ConnectedAppsSection: View {
             app.show(.success, t("\(a).revoked", ["name": g.clientName]))
             await load()
         } catch { app.show(.error, error.localizedDescription.nonBlank ?? t("\(a).revokeFailed")) }
+    }
+}
+
+extension View {
+    /// Asks whether to delete `held` even though its sats are lost, listing what each wallet holds.
+    func heldAlert(_ held: Binding<[HeldWallet]>, title: String, body: String, delete: @escaping ([HeldWallet]) async -> Void) -> some View {
+        alert(title, isPresented: Binding(get: { !held.wrappedValue.isEmpty }, set: { if !$0 { held.wrappedValue = [] } }), presenting: held.wrappedValue) { held in
+            Button(t("common.cancel"), role: .cancel) {}
+            Button(t("ios.security.heldDelete"), role: .destructive) { Task { await delete(held) } }
+        } message: { held in
+            Text(([body] + held.map { wallet in
+                wallet.balanceSats.map { t("ios.security.heldBalance", ["name": wallet.name, "sats": $0.formatted()]) }
+                    ?? t("ios.security.heldUnknown", ["name": wallet.name])
+            }).joined(separator: "\n"))
+        }
     }
 }

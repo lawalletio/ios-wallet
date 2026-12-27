@@ -46,6 +46,8 @@
  "ios.set.wallets.deleteTitle": "Delete {name}?",
  "ios.set.wallets.deleteBody": "Addresses and cards using this wallet stop routing payments through it. This can't be undone.",
  "ios.set.wallets.deleted": "{name} deleted",
+ "ios.set.wallets.heldTitle": "This wallet may still hold money",
+ "ios.set.wallets.heldBody": "Move it out first, or you lose access to it when the wallet is deleted:",
  "ios.set.wallets.created": "Created {date}",
  "ios.security.deleteTitle": "Delete account",
  "ios.security.deleteAccount": "Delete account",

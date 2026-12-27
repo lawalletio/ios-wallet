@@ -30,6 +30,7 @@ struct RemoteWalletsScreen: View {
     @State private var showProxy = false
     @State private var prefill: String?
     @State private var deleting: RemoteWallet?
+    @State private var held: [HeldWallet] = []
     private let l = "remoteWallets.list"
 
     private var sorted: [ListedWallet] {
@@ -89,11 +90,12 @@ struct RemoteWalletsScreen: View {
                isPresented: Binding(get: { deleting != nil }, set: { if !$0 { deleting = nil } })) {
             Button(t("common.cancel"), role: .cancel) {}
             Button(t("ios.set.wallets.delete"), role: .destructive) {
-                if let w = deleting {
-                    Task { await run(w, t("ios.set.wallets.deleted", ["name": w.name])) { try await app.api.deleteRemoteWallet(w.id) } }
-                }
+                if let w = deleting { Task { await delete(w) } }
             }
         } message: { Text(t("ios.set.wallets.deleteBody")) }
+        .heldAlert($held, title: t("ios.set.wallets.heldTitle"), body: t("ios.set.wallets.heldBody")) { held in
+            if let h = held.first, let w = wallets?.first(where: { $0.wallet.id == h.id })?.wallet { await delete(w, accepting: h) }
+        }
     }
 
     private var addButton: some View {
@@ -180,6 +182,10 @@ struct RemoteWalletsScreen: View {
         statusOverride[w.id] = nil
     }
 
+    private func delete(_ w: RemoteWallet, accepting accepted: HeldWallet? = nil) async {
+        await run(w, t("ios.set.wallets.deleted", ["name": w.name])) { try await app.api.deleteRemoteWallet(w.id, accepting: accepted) }
+    }
+
     private func run(_ w: RemoteWallet, _ success: String, _ work: () async throws -> Void) async {
         pending = w.id
         defer { pending = nil }
@@ -187,6 +193,8 @@ struct RemoteWalletsScreen: View {
             try await work()
             app.show(.success, success)
             await changed()
+        } catch let error as APIError where error.heldWallet(w) != nil {
+            held = [error.heldWallet(w)].compactMap { $0 }
         } catch {
             app.show(.error, error.localizedDescription.nonBlank ?? t("\(l).updateFailed"))
         }
